@@ -19,6 +19,8 @@ Os textos traduzidos são derivados do roteiro e dos materiais originais de FINA
 
 O External File Loader, suas DLLs, módulos e arquivos associados são componentes de terceiros e permanecem sujeitos aos termos e permissões definidos por seu autor. Eles não são cobertos pela licença MIT deste repositório.
 
+O `ff10-file-loader.dll` distribuído tem endereços internos ajustados para a atualização da Steam de 10/09/2026. A alteração está documentada em `scripts/patch-ff10-file-loader.py`, com os hashes do arquivo original e do ajustado.
+
 ## Central de Traduções
 
 A terminologia deste projeto foi inspirada na tradução brasileira de FINAL FANTASY X disponibilizada pela Central de Traduções. Esse crédito não transfere direitos e não coloca o trabalho da Central de Traduções sob a licença deste repositório.
