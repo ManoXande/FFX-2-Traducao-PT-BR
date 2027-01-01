@@ -27,7 +27,7 @@ Get-FileHash ".\FFX2-Traducao-PTBR-Setup.exe" -Algorithm SHA256
 No Linux ou Steam Deck:
 
 ```bash
-sha256sum FFX-2-Traducao-PT-BR-v1.2.zip
+sha256sum FFX-2-Traducao-PT-BR-v1.2.1.zip
 ```
 
 Não execute o arquivo se o resultado não for idêntico ao publicado na Release oficial.

@@ -214,8 +214,11 @@ integridade dos arquivos" da Steam.
 Distribuição gratuita. Não venda, não cobre acesso e não condicione o
 download a pagamentos ou doações.
 
-Versão do pacote: 1.2 (2026-10-31)
-Correções desta versão: compatibilidade com a atualização da Steam de
+Versão do pacote: 1.2.1 (2027-01-01)
+Correções desta versão: o instalador procura a pasta do jogo em mais
+lugares e aceita a escolha da subpasta data. Os textos da tradução são
+os mesmos da versão 1.2.
+Versão 1.2 (2026-10-31): compatibilidade com a atualização da Steam de
 10/09/2026 (o jogo voltava a abrir em inglês); instalador volta a
 reconhecer a pasta do jogo (FFX2_Data.vbf fica em data\); corrigidos
 "Message error!" em algumas falas e o travamento ao abrir o baú da casa
