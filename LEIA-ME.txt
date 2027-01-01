@@ -214,7 +214,7 @@ integridade dos arquivos" da Steam.
 Distribuição gratuita. Não venda, não cobre acesso e não condicione o
 download a pagamentos ou doações.
 
-Versão do pacote: 1.2.1
+Versão do pacote: 1.2.1 (2027-01-01)
 Correções desta versão: o instalador procura a pasta do jogo em mais
 lugares e aceita a escolha da subpasta data. Os textos da tradução são
 os mesmos da versão 1.2.
