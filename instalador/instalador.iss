@@ -12,7 +12,11 @@ AppId={{C4E8A1F3-9B2D-4F6E-A7C0-3D5E8B1F9A2C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#NomePastaJogo}
+DefaultDirName={code:DirPadrao}
+; A pasta escolhida é a do jogo, que já existe: não anexar nome nem avisar que existe.
+AppendDefaultDirName=no
+DirExistsWarning=no
+DisableDirPage=no
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -44,6 +48,7 @@ Type: files; Name: "{app}\hook.log"
 const
   NOME_PASTA_JOGO = '{#NomePastaJogo}';
   STEAM_APP_ID = '{#SteamAppId}';
+  CHAVE_STEAM_APP = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App {#SteamAppId}';
 
 var
   CaminhoJogoDetectado: String;
@@ -149,7 +154,29 @@ begin
     Result := NormalizarCaminho(Valor)
   else if RegQueryStringValue(HKEY_LOCAL_MACHINE,
     'SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath', Valor) then
+    Result := NormalizarCaminho(Valor)
+  else if RegQueryStringValue(HKEY_LOCAL_MACHINE,
+    'SOFTWARE\Valve\Steam', 'InstallPath', Valor) then
     Result := NormalizarCaminho(Valor);
+end;
+
+{ A Steam registra a pasta de cada jogo na lista de programas do Windows. }
+function ObterPastaPeloRegistroDoJogo(): String;
+var
+  Valor: String;
+begin
+  Result := '';
+  if IsWin64 then
+    if RegQueryStringValue(HKLM64, CHAVE_STEAM_APP, 'InstallLocation', Valor) then
+      if ValidarPastaJogo(NormalizarCaminho(Valor)) then
+      begin
+        Result := NormalizarCaminho(Valor);
+        Exit;
+      end;
+
+  if RegQueryStringValue(HKLM32, CHAVE_STEAM_APP, 'InstallLocation', Valor) then
+    if ValidarPastaJogo(NormalizarCaminho(Valor)) then
+      Result := NormalizarCaminho(Valor);
 end;
 
 procedure LerBibliotecasSteam(const CaminhoSteam: String; var Bibliotecas: TArrayOfString);
@@ -228,34 +255,102 @@ begin
   Result := Candidatos;
 end;
 
+function BuscarNaBiblioteca(const CaminhoBiblioteca: String): String;
+var
+  Candidatos: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  Candidatos := MontarCaminhosCandidatos(CaminhoBiblioteca);
+  for I := 0 to GetArrayLength(Candidatos) - 1 do
+    if ValidarPastaJogo(NormalizarCaminho(Candidatos[I])) then
+    begin
+      Result := NormalizarCaminho(Candidatos[I]);
+      Exit;
+    end;
+end;
+
+{ Último recurso: locais comuns de biblioteca da Steam em cada disco. }
+function BuscarNosDiscos(): String;
+var
+  Raizes: TArrayOfString;
+  Disco, I: Integer;
+  Unidade: String;
+begin
+  Result := '';
+  SetArrayLength(Raizes, 6);
+  Raizes[0] := '\Program Files (x86)\Steam';
+  Raizes[1] := '\Program Files\Steam';
+  Raizes[2] := '\Steam';
+  Raizes[3] := '\SteamLibrary';
+  Raizes[4] := '\Jogos\Steam';
+  Raizes[5] := '\Games\Steam';
+
+  for Disco := Ord('C') to Ord('Z') do
+  begin
+    Unidade := Chr(Disco) + ':';
+    if DirExists(Unidade + '\') then
+      for I := 0 to GetArrayLength(Raizes) - 1 do
+      begin
+        Result := BuscarNaBiblioteca(Unidade + Raizes[I]);
+        if Result <> '' then
+          Exit;
+      end;
+  end;
+end;
+
 function DetectarPastaJogo(): String;
 var
   CaminhoSteam: String;
   Bibliotecas: TArrayOfString;
-  Candidatos: TArrayOfString;
-  I, J: Integer;
-  Caminho: String;
+  I: Integer;
 begin
-  Result := '';
-  CaminhoSteam := ObterCaminhoSteam();
-  if CaminhoSteam = '' then
+  Result := ObterPastaPeloRegistroDoJogo();
+  if Result <> '' then
     Exit;
 
-  LerBibliotecasSteam(CaminhoSteam, Bibliotecas);
-
-  for I := 0 to GetArrayLength(Bibliotecas) - 1 do
+  CaminhoSteam := ObterCaminhoSteam();
+  if CaminhoSteam <> '' then
   begin
-    Candidatos := MontarCaminhosCandidatos(Bibliotecas[I]);
-    for J := 0 to GetArrayLength(Candidatos) - 1 do
+    LerBibliotecasSteam(CaminhoSteam, Bibliotecas);
+    for I := 0 to GetArrayLength(Bibliotecas) - 1 do
     begin
-      Caminho := NormalizarCaminho(Candidatos[J]);
-      if ValidarPastaJogo(Caminho) then
-      begin
-        Result := Caminho;
+      Result := BuscarNaBiblioteca(Bibliotecas[I]);
+      if Result <> '' then
         Exit;
-      end;
     end;
   end;
+
+  Result := BuscarNosDiscos();
+end;
+
+{ Aceita a pasta do jogo, a subpasta data ou a própria biblioteca da Steam.
+  Devolve vazio quando nenhuma delas leva a uma instalação válida. }
+function ResolverPastaJogo(const Escolhida: String): String;
+var
+  Caminho: String;
+begin
+  Caminho := NormalizarCaminho(Trim(Escolhida));
+  Result := '';
+  if Caminho = '' then
+    Exit;
+
+  if ValidarPastaJogo(Caminho) then
+    Result := Caminho
+  else if (CompareText(ExtractFileName(Caminho), 'data') = 0) and
+          ValidarPastaJogo(ExtractFileDir(Caminho)) then
+    Result := ExtractFileDir(Caminho)
+  else if ValidarPastaJogo(Caminho + '\' + NOME_PASTA_JOGO) then
+    Result := Caminho + '\' + NOME_PASTA_JOGO
+  else
+    Result := BuscarNaBiblioteca(Caminho);
+end;
+
+function DirPadrao(Param: String): String;
+begin
+  Result := CaminhoJogoDetectado;
+  if Result = '' then
+    Result := ExpandConstant('{commonpf32}') + '\Steam\steamapps\common\' + NOME_PASTA_JOGO;
 end;
 
 function ProcessoEmExecucao(const NomeProcesso: String): Boolean;
@@ -333,6 +428,10 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpSelectDir then
   begin
+    { Não sobrescreve uma pasta válida que a pessoa já tenha escolhido. }
+    if ResolverPastaJogo(WizardForm.DirEdit.Text) <> '' then
+      Exit;
+
     if CaminhoJogoDetectado <> '' then
       WizardForm.DirEdit.Text := CaminhoJogoDetectado
     else if not AjudaDirExibida then
@@ -366,8 +465,10 @@ begin
 
   if CurPageID = wpSelectDir then
   begin
-    CaminhoEscolhido := NormalizarCaminho(WizardForm.DirEdit.Text);
-    if not ValidarPastaJogo(CaminhoEscolhido) then
+    CaminhoEscolhido := ResolverPastaJogo(WizardForm.DirEdit.Text);
+    if CaminhoEscolhido <> '' then
+      WizardForm.DirEdit.Text := CaminhoEscolhido
+    else
     begin
       MsgBox(
         'Não encontrei o FFX-2 nesta pasta.' + #13#10#13#10 +
